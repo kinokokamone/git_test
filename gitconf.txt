@@ -1,0 +1,49 @@
+========================================
+Git & GitHub 初期設定・基本操作メモ
+========================================
+
+■ 1. 初期設定（新しいPCで最初だけやる）
+----------------------------------------
+(1) Gitに自分の名前とメールアドレスを登録する
+git config --global user.name "kinokokamone"
+git config --global user.email "kurono.1972@gmail.com"
+git config --global init.defaultBranch main
+
+(2) 合鍵（SSH鍵）を作ってGitHubに渡す
+# 鍵を作る（質問はすべてEnterを3回押す）
+ssh-keygen -t ed25519 -C "kurono.1972@gmail.com"
+
+# 公開鍵を表示して1行まるごとコピーする
+cat ~/.ssh/id_ed25519.pub
+
+→ GitHubの Settings ＞ SSH and GPG keys ＞ New SSH key に貼り付けて登録。
+
+
+■ 2. 新しいプロジェクトを始めるとき
+----------------------------------------
+1. GitHubの画面で新しいリポジトリを作成し、SSHのURLをコピーする
+2. 作業用フォルダ（repos）に移動してダウンロード（クローン）する
+
+cd ~/repos
+git clone git@github.com:kinokokamone/リポジトリ名.git
+cd リポジトリ名
+
+
+■ 3. 毎日の基本ルーティン（保存〜アップロード）
+----------------------------------------
+※必ず「プロジェクトのフォルダの中（~/repos/リポジトリ名）」で実行する。
+
+1. VS Codeで開いて編集・保存する
+code .
+
+2. GitHubに送る（3点セット）
+git add .
+git commit -m "やったことのメモ"
+git push
+
+
+■ 4. 困ったときの確認コマンド
+----------------------------------------
+git status   : 今どのファイルが変更されているか見る
+ls           : 今いるフォルダの中身を見る（リポジトリのフォルダに入っているか確認）
+git remote -v: どのGitHubリポジトリと繋がっているか確認する
