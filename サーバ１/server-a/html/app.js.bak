@@ -1,0 +1,227 @@
+// 表示サイト（1匹版）
+// docs/design/表示サイト_擬似言語_1匹版.txt に、応答時間による段階の判定を足したもの
+
+// ---- 設定値 ----------------------------------------------------------------
+const SETTINGS = {
+  interval: 5000,                  // 更新間隔（ミリ秒）
+  limitPerServer: 200,             // 1台あたりの限界値（件/秒、仮）
+  rpsSteps: [0.05, 0.30, 0.60, 0.90], // 区切り（限界値に対する割合）
+  judgeCount: 2,                   // 停止・通信できない の判定回数
+  spikeJump: 2,                    // 急増判定（1度に何段階上がったら）
+  spikeShow: 2000,                 // 急増演出の表示時間（ミリ秒）
+  spikeCooldown: 10000,            // 急増演出のクールダウン（ミリ秒）
+  useImages: false,                // true：キャラの絵で表示　false：文字だけで表示（仮）
+};
+
+// 応答時間による段階：[この ms 以上なら, 少なくともこの段階]（仮）
+const RESPONSE_STEPS = [
+  [500, 5],
+  [200, 4],
+  [50, 3],
+];
+
+// ---- 状態と絵の対応表（絵の差し替えはここだけ直す） ------------------------
+const IMAGES = {
+  1:        ['thumbnail_ai_character2.jpg', '右下', '暇'],
+  2:        ['thumbnail_ai_character1.jpg', '左上', 'ふつう'],
+  3:        ['thumbnail_ai_character1.jpg', '右上', 'やや忙しい'],
+  4:        ['thumbnail_ai_character2.jpg', '右上', '忙しい'],
+  5:        ['thumbnail_ai_character2.jpg', '左下', '限界'],
+  stop:     ['thumbnail_ai_character1.jpg', '左下', '停止'],
+  offline:  ['thumbnail_ai_character3.jpg', '左上', '通信できない'],
+  recover1: ['thumbnail_ai_character3.jpg', '左下', '復活中'],
+  recover2: ['thumbnail_ai_character3.jpg', '右下', '復活'],
+  spike:    ['thumbnail_ai_character2.jpg', '左上', '急増'],
+};
+
+const POSITIONS = { 左上: '0% 0%', 右上: '100% 0%', 左下: '0% 100%', 右下: '100% 100%' };
+
+// ---- 状態 ------------------------------------------------------------------
+const SERVERS = ['web1', 'web2'];
+let failCount = 0;          // 通信失敗回数
+let offlineShown = false;   // 通信できない表示中
+let prevLevel = null;       // 前回の負荷段階
+let allStopped = false;     // 全停止中
+let lastSpike = 0;          // 最後の急増表示時刻
+const stopCount = { web1: 0, web2: 0 };  // 停止判定回数[サーバー]
+
+const chara = document.getElementById('chara');
+const label = document.getElementById('label');
+let spikeTimer = null;
+
+if (!SETTINGS.useImages) {
+  chara.hidden = true;
+  label.classList.add('text-only');
+}
+
+// ---- 定期的にデータを取りに行く ----------------------------------------------
+async function loop() {
+  try {
+    await update();
+  } finally {
+    setTimeout(loop, SETTINGS.interval);
+  }
+}
+
+async function update() {
+  let data = null;
+  try {
+    const res = await fetch('/api/metrics');
+    data = await res.json();
+    document.getElementById('raw').textContent = JSON.stringify(data, null, 2);
+    if (!res.ok) data = null;
+  } catch (e) {
+    document.getElementById('raw').textContent = '通信できません：' + e.message;
+  }
+
+  // 問い合わせに失敗、またはどちらのサーバーからもデータが届いていない
+  const noData = !data || SERVERS.every((s) => !data.servers[s] ||
+    (data.servers[s].up === null && data.servers[s].rps === null));
+  if (noData) {
+    failCount++;
+    if (failCount >= SETTINGS.judgeCount) {
+      showState('offline');
+      setBandage(false);
+      offlineShown = true;
+    }
+    return;
+  }
+
+  // 通信が再開したとき
+  failCount = 0;
+  if (offlineShown) {
+    offlineShown = false;
+    showMessage('再接続しました');
+  }
+
+  await updateWhole(data);
+}
+
+// ---- 2台をまとめて1匹のキャラとして更新する ----------------------------------
+async function updateWhole(data) {
+  let active = 0;
+  let total = 0;
+  for (const s of SERVERS) {
+    const v = data.servers[s] || {};
+    if (v.up !== 1 || v.rps === null || v.rps === undefined) {
+      stopCount[s]++;
+    } else {
+      stopCount[s] = 0;
+      total += v.rps;
+    }
+    if (stopCount[s] < SETTINGS.judgeCount) active++;  // 2回続くまでは動いている扱い
+  }
+
+  // 全部のサーバーが止まったら停止表示にする
+  if (active === 0) {
+    allStopped = true;
+    showState('stop');
+    setBandage(false);
+    showStats(active, total, data.response_ms, null);
+    return;
+  }
+
+  const level = getLevel(total, active, data.response_ms);
+  showStats(active, total, data.response_ms, level);
+
+  // 全停止から復帰したときの演出
+  if (allStopped) {
+    allStopped = false;
+    await recover();
+    prevLevel = level;
+    showState(level);
+    setBandage(active < SERVERS.length);
+    return;
+  }
+
+  // 急増したときの演出
+  const now = Date.now();
+  const spike = prevLevel !== null &&
+    level - prevLevel >= SETTINGS.spikeJump &&
+    now - lastSpike >= SETTINGS.spikeCooldown;
+
+  prevLevel = level;
+  showState(level);
+  setBandage(active < SERVERS.length);
+
+  if (spike) {
+    lastSpike = now;
+    showSpike(level);
+  }
+}
+
+// ---- 負荷段階を求める（リクエスト数と応答時間の、大きいほう） ------------------
+function getLevel(total, active, responseMs) {
+  const ratio = total / (SETTINGS.limitPerServer * active);
+  let level = SETTINGS.rpsSteps.length + 1;
+  for (let i = 0; i < SETTINGS.rpsSteps.length; i++) {
+    if (ratio < SETTINGS.rpsSteps[i]) {
+      level = i + 1;
+      break;
+    }
+  }
+  if (responseMs !== null && responseMs !== undefined) {
+    for (const [ms, lv] of RESPONSE_STEPS) {
+      if (responseMs >= ms) {
+        level = Math.max(level, lv);
+        break;
+      }
+    }
+  }
+  return level;
+}
+
+// ---- 表示 ------------------------------------------------------------------
+function showState(state) {
+  clearTimeout(spikeTimer);
+  chara.classList.remove('spike');
+  label.classList.remove('spike');
+  const [file, pos, text] = IMAGES[state];
+  chara.style.backgroundImage = `url(assets/${file})`;
+  chara.style.backgroundPosition = POSITIONS[pos];
+  label.textContent = text;
+}
+
+function showSpike(level) {
+  showState('spike');
+  (SETTINGS.useImages ? chara : label).classList.add('spike');
+  spikeTimer = setTimeout(() => showState(level), SETTINGS.spikeShow);
+}
+
+async function recover() {
+  showState('recover1');
+  await sleep(1000);
+  showState('recover2');
+  await sleep(1500);
+}
+
+// 1台だけ止まっている目印（絵のときは絆創膏、文字のときは一言）
+function setBandage(on) {
+  document.getElementById('bandage').hidden = !on;
+  document.getElementById('note').hidden = SETTINGS.useImages || !on;
+}
+
+function showMessage(text) {
+  const el = document.getElementById('message');
+  el.textContent = text;
+  el.hidden = false;
+  setTimeout(() => { el.hidden = true; }, 3000);
+}
+
+function showStats(active, total, responseMs, level) {
+  const ms = responseMs === null || responseMs === undefined ? '-' : responseMs.toFixed(1);
+  document.getElementById('stats').textContent =
+    `稼働 ${active}/${SERVERS.length}台・合計 ${total.toFixed(1)} 件/秒・応答 ${ms} ms` +
+    (level === null ? '' : `・段階 ${level}`);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// 絵を先に読み込んでおく（切り替えのときにちらつかないように）
+for (const file of new Set(Object.values(IMAGES).map((v) => v[0]))) {
+  new Image().src = `assets/${file}`;
+}
+
+loop();

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>可視化ツール</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="field">
+    <section id="web1" class="side">
+      <div class="hp"><div class="text">HP -</div><div class="bar"><div class="fill"></div></div></div>
+      <img class="pic" alt="サーバー1のステータスを表示" role="button" tabindex="0" aria-expanded="false">
+      <div class="plate">
+        <div class="name">サーバー1</div>
+        <p class="label">読み込み中</p>
+        <div class="info">-</div>
+        <button type="button" class="more" aria-expanded="false">詳細</button>
+      </div>
+      <div class="rawbox">
+        <pre class="raw">読み込み中</pre>
+      </div>
+    </section>
+    <section id="web2" class="side">
+      <div class="hp"><div class="text">HP -</div><div class="bar"><div class="fill"></div></div></div>
+      <img class="pic" alt="サーバー2のステータスを表示" role="button" tabindex="0" aria-expanded="false">
+      <div class="plate">
+        <div class="name">サーバー2</div>
+        <p class="label">読み込み中</p>
+        <div class="info">-</div>
+        <button type="button" class="more" aria-expanded="false">詳細</button>
+      </div>
+      <div class="rawbox">
+        <pre class="raw">読み込み中</pre>
+      </div>
+    </section>
+    <section id="all" class="side wide">
+      <div class="hp"><div class="text">HP -</div><div class="bar"><div class="fill"></div></div></div>
+      <img class="pic" alt="全体のステータスを表示" role="button" tabindex="0" aria-expanded="false">
+      <div class="plate">
+        <div class="name">全体</div>
+        <p class="label">読み込み中</p>
+        <p class="note" hidden>1台停止中</p>
+        <div class="info">-</div>
+        <button type="button" class="more" aria-expanded="false">詳細</button>
+      </div>
+      <div class="rawbox">
+        <pre class="raw">読み込み中</pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+/*
+  表示サイトの見た目（アーティファクトのデモと同じ）
+  - 背景：草原の画像（assets/bg_field.webp）を画面いっぱいに敷く
+  - LB が OFF のときはサーバー1・サーバー2を横に並べ、ON のときは全体の1体だけを出す。切り替わるときは合体・分離の演出を出す
+  - キャラクターは画面の上に固定する
+  - ステータスとメトリクスは、キャラクターをクリックしたときだけ出す（サーバーごとに別々に開け閉めする）
+  - HP バー：黒い太いふち。HP が半分を切ると黄色、4分の1を切ると赤
+  - 文字は白、後ろに薄い黒の四角。メトリクスは1行に1項目
+  - ライト・ダークの切り替えはしない
+*/
+:root {
+  --bg: #ffffff;
+  --fg: #1c1d21;
+  --scene-fg: #ffffff;
+  --scene-box: rgba(0, 0, 0, .5);
+  --bar-edge: #000000;
+  --empty: #e4e6ec;
+  --hp: #aee83a;
+  --warn: #e0b100;
+  --danger: #e0352b;
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--fg);
+  background: var(--bg);
+}
+/* 背景の画像は画面に固定する（スクロールしても動かない。スマホでも効くように、別の層にして敷く） */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg) url("assets/bg_field.webp") center / cover no-repeat;
+}
+
+[hidden] { display: none !important; }
+
+/* キャラクターと HP バーを画面の上に固定する（ステータスを開いても位置が動かない） */
+.field {
+  box-sizing: border-box;
+  max-width: 720px;
+  margin: 0 auto;
+  padding-block: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 16px;
+  align-content: start;
+  text-align: center;
+}
+.side { display: grid; gap: 4px; justify-items: center; align-content: start; min-width: 0; }
+.wide { grid-column: 1 / -1; }
+
+/* キャラクター（狭い画面では正方形のまま縮む） */
+.pic:not([src]) { visibility: hidden; }   /* 通信できないときと読み込み中は絵を出さない（場所は残す） */
+.pic { width: 225px; height: auto; aspect-ratio: 1; max-width: 100%; object-fit: contain; cursor: pointer; }
+#all .pic { width: 396px; }
+
+/* HP バー：欄の幅の2/3、黒い太いふち、中身とのすき間なし */
+.hp { width: 100%; display: grid; gap: 2px; }
+.bar { width: 66.67%; justify-self: center; box-sizing: border-box; height: 26px; border: 4px solid var(--bar-edge); background: var(--empty); }
+.bar .fill { height: 100%; width: 0; background: var(--hp); }
+.bar.warn .fill { background: var(--warn); }
+.bar.danger .fill { background: var(--danger); }
+.hp .text { justify-self: center; padding: 0 10px; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--scene-fg); background: var(--scene-box); }
+
+/* 文字は白、後ろに薄い黒の四角 */
+.side:not(.open) .plate { display: none; }   /* 開いていないキャラクターのステータスは隠す */
+.plate { display: grid; gap: 2px; justify-items: center; padding: 16px 24px; color: var(--scene-fg); background: var(--scene-box); }
+.plate p { margin: 0; }
+.note { font-size: 14px; }
+
+/* メトリクス：1行に1項目。左に項目名、右に値 */
+.info { font-size: 14px; font-variant-numeric: tabular-nums; }
+.info.rows { display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 1px; margin-top: 4px; text-align: left; }
+.info.rows .v { text-align: right; }
+
+/* ステータスの下の「詳細」を押すと、その下の別の四角に受け取った生のデータ（/api/metrics の JSON）を出す。
+   ステータスを閉じると一緒に閉じる */
+.more { margin-top: 8px; padding: 2px 12px; font: inherit; font-size: 13px; color: var(--scene-fg); background: transparent; border: 0; cursor: pointer; }   /* 枠なしの文字だけ */
+.side:not(.open) .rawbox, .side:not(.raw-open) .rawbox { display: none; }
+.rawbox { box-sizing: border-box; max-width: 100%; margin-top: 8px; padding: 10px 16px; text-align: left; color: var(--scene-fg); background: var(--scene-box); }
+.rawbox .raw { margin: 0; overflow-x: auto; font-size: 12px; line-height: 1.4; white-space: pre; }
+
+/* LB の切り替え演出（合体・分離）。画面全体に透明の板を重ね、その上で絵を動かす。演出中は下の中身を隠す（場所は残す） */
+:root { --glow: #fffbe6; }
+.field.fusing > * { visibility: hidden; }
+#fusion { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+#fusion > * { position: absolute; }
+#fusion img { object-fit: contain; }
+#fusion .flash { border-radius: 50%; background: radial-gradient(circle, var(--glow) 0%, var(--glow) 35%, transparent 70%); }
+
+/* 青と赤のスライム（サーバー1・2）のときだけ、HP バーごと下げる。絵は横長なので正方形の枠の下に寄せる。
+   紫（LB で合体した全体）とロボットは今の位置のまま。演出中の青・赤の絵も同じ寄せ方にする */
+body.slime #web1, body.slime #web2 { padding-top: 120px; }
+body.slime #web1 .pic, body.slime #web2 .pic,
+body.slime #fusion img[src*="/blue_"], body.slime #fusion img[src*="/red_"] { object-position: 50% 100%; }
+
