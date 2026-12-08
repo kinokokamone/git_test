@@ -1,4 +1,4 @@
 VM1 /root/loadtool
 VM2 /opt/logviewer  ./venv/bin/python app.py
-VM60 /opt/dashboard/app.py
+VM60 /opt/dashboard/app.py　上記と同じように動く
 
