@@ -47,3 +47,53 @@ git push
 git status   : 今どのファイルが変更されているか見る
 ls           : 今いるフォルダの中身を見る（リポジトリのフォルダに入っているか確認）
 git remote -v: どのGitHubリポジトリと繋がっているか確認する
+
+
+
+# フォルダを作成して移動
+mkdir D:\GIT\gitout -Force
+cd D:\GIT\gitout
+
+# GitHubからクローン（HTTPS接続）
+git clone https://github.com/kinokokamone/git_test.git
+
+# クローンされたリポジトリ内へ移動
+cd git_test
+
+# Windows側のGit初期設定（初回のみ）
+git config --global user.name "kinokokamone"
+git config --global user.email "GitHub登録メールアドレス"
+git config --global core.autocrlf input
+
+Windows側（PowerShellでのクローン〜初期設定）
+
+（任意）Windows側でSSH（公開鍵）接続に切り替える場合
+
+powershell
+# SSH鍵（Ed25519）のペアを作成
+ssh-keygen -t ed25519 -N "" -f $HOME\.ssh\id_ed25519
+
+# 公開鍵の中身をクリップボードにコピー（GitHubのSettings > SSH keysへ貼り付け）
+Get-Content $HOME\.ssh\id_ed25519.pub | Set-Clipboard
+
+# リポジトリの接続先URLをSSH形式に変更
+cd D:\GIT\gitout\git_test
+git remote set-url origin git@github.com:kinokokamone/git_test.git
+
+# 接続テスト
+ssh -T git@github.com
+
+
+
+4. 日常の同期サイクル（Linux / Windows 共通）
+
+bash
+# 1. 作業を始める前に最新状態を取り込む
+git pull
+
+# （ファイルの追加・編集作業）
+
+# 2. 編集が終わったら変更を記録してGitHubへ送る
+git add .
+git commit -m "変更内容のメモ"
+git push
