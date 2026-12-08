@@ -154,6 +154,7 @@ th{background:#f7f7f7;font-weight:600;width:40%}
 <div><label for="customDuration">技：継続時間（秒）</label><input id="customDuration" type="number" min="1" max="120" step="1" value="30"></div>
 </div>
 <p class="note">剣の数値を編集するとオリジナルの剣、技側を編集するとオリジナル技として扱います。</p>
+<div class="actions"><button type="button" class="btn" onclick="resetCustom()">リセット</button></div>
 </details>
 <div class="actions"><button type="button" class="btn primary" id="start" onclick="control('start')">開始</button><button type="button" class="btn" id="stop" onclick="control('stop')" disabled>停止</button></div>
 <p id="message" role="status">武器を選んで「開始」を押してください。</p>
@@ -184,6 +185,14 @@ function renderLoadout(){
  document.querySelectorAll('[data-weapon]').forEach(function(el){el.classList.toggle('selected',!customWeapon&&el.dataset.weapon===selectedWeapon);});
  document.querySelectorAll('[data-skill]').forEach(function(el){el.classList.toggle('selected',!customTechnique&&el.dataset.skill===selectedSkill);});
  document.getElementById('loadout').textContent=(customWeapon?'オリジナルの剣':w.name)+' ＋ '+(customTechnique?'オリジナル技':s.name)+' ／ 同時攻撃数 '+workers+' ／ 総攻撃回数 '+requests.toLocaleString()+' ／ 継続時間 '+duration+'秒';
+}
+function resetCustom(){
+ document.getElementById('customWorkers').value=3;
+ document.getElementById('customRequests').value=100;
+ document.getElementById('customDuration').value=30;
+ customWeapon=false;customTechnique=false;
+ renderLoadout();
+ document.getElementById('message').textContent='個別設定をリセットしました。';
 }
 function selectWeapon(key){selectedWeapon=key;customWeapon=false;renderLoadout();document.getElementById('message').textContent=weapons[key].name+'を装備しました。';}
 function selectSkill(key){selectedSkill=key;customTechnique=false;renderLoadout();document.getElementById('message').textContent=skills[key].name+'を選択しました。';}
