@@ -434,4 +434,4 @@ def status():
 
 if __name__ == "__main__":
     # LANへ意図せず公開しないよう、ローカルPCからのみ接続可能にします。
-    app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)
+    app.run(host="192.168.204.141", port=5000, debug=False, threaded=True)
