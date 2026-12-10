@@ -295,7 +295,7 @@ def index():
 <footer id="foot">読み込み中...</footer>
 
 <script>
-const HEAD = ['時刻', '送信元IP', 'メソッド', 'パス', 'ステータス', '送信先IP'];
+const HEAD = ['時刻', '送信元IP', 'メソッド', 'パス', 'ステータス', '転送元IP'];
 const LAMP = {on: '#2e9e4f', off: '#e08a00', stopped: '#d33'};
 const LBNAME = {on: '実行中', off: '停止中', stopped: 'nginx停止'};
 
